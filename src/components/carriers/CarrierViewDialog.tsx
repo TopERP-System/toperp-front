@@ -6,7 +6,7 @@ import { formatDocument } from '@/lib/validators';
 import { Transportadora } from '@/types/carrier';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { Building2, Calendar, CheckCircle, Eye, FileText, Mail, MapPin, Phone, User, XCircle } from 'lucide-react';
+import { Building2, Calendar, CheckCircle, Eye, FileText, Mail, MapPin, Phone, Truck, User, XCircle } from 'lucide-react';
 
 interface CarrierViewDialogProps {
   isOpen: boolean;
@@ -199,6 +199,67 @@ export function CarrierViewDialog({ isOpen, onClose, carrier }: CarrierViewDialo
                     <div>
                       <Label className="text-muted-foreground">Estado (UF)</Label>
                       <p className="font-medium">{carrier.estado}</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <Separator />
+            </>
+          )}
+
+          {/* Veículo e código ANTT (task 025) */}
+          {(carrier.veiculo_placa || carrier.rntrc) && (
+            <>
+              <div className="space-y-4">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-amber-100 dark:bg-amber-900/20 rounded-lg">
+                    <Truck className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-foreground">Veículo e código ANTT</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Veículo padrão: a placa vem para o pedido e sai na nota fiscal
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4 pl-12">
+                  {carrier.veiculo_placa && (
+                    <div>
+                      <Label className="text-muted-foreground">Placa / UF</Label>
+                      <p className="font-medium font-mono">
+                        {carrier.veiculo_placa}
+                        {carrier.veiculo_uf ? ` / ${carrier.veiculo_uf}` : ''}
+                      </p>
+                    </div>
+                  )}
+                  {carrier.rntrc && (
+                    <div>
+                      <Label className="text-muted-foreground">Código ANTT (RNTRC)</Label>
+                      <p className="font-medium font-mono">{carrier.rntrc}</p>
+                    </div>
+                  )}
+                  {(carrier.veiculo_tipo || carrier.veiculo_carroceria) && (
+                    <div>
+                      <Label className="text-muted-foreground">Tipo / Carroceria</Label>
+                      <p className="font-medium">
+                        {[carrier.veiculo_tipo, carrier.veiculo_carroceria].filter(Boolean).join(' · ')}
+                      </p>
+                    </div>
+                  )}
+                  {carrier.veiculo_renavam && (
+                    <div>
+                      <Label className="text-muted-foreground">RENAVAM</Label>
+                      <p className="font-medium font-mono">{carrier.veiculo_renavam}</p>
+                    </div>
+                  )}
+                  {carrier.veiculo_capacidade_kg != null && (
+                    <div>
+                      <Label className="text-muted-foreground">Capacidade de carga</Label>
+                      <p className="font-medium">
+                        {Number(carrier.veiculo_capacidade_kg).toLocaleString('pt-BR')} kg
+                      </p>
                     </div>
                   )}
                 </div>

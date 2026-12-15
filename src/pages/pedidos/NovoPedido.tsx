@@ -1,4 +1,4 @@
-import OrderForm from '@/components/orders/OrderForm';
+import OrderForm, { type TransportadoraOpcaoPedido } from '@/components/orders/OrderForm';
 import AppLayout from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
 import { Cliente, clientesService, extractClientesFromResponse } from '@/services/clientes.service';
@@ -66,10 +66,14 @@ export default function NovoPedido() {
   const clientes: Cliente[] = Array.isArray(clientesData) ? clientesData : [];
   const fornecedores: Fornecedor[] = Array.isArray(fornecedoresData) ? fornecedoresData : [];
   const produtos: Produto[] = Array.isArray(produtosData) ? produtosData : [];
-  const transportadoras = (transportadorasData || []).map((t: { id: number; nome: string }) => ({
-    id: t.id,
-    nome: t.nome,
-  }));
+  const transportadoras: TransportadoraOpcaoPedido[] = (transportadorasData || []).map(
+    (t: TransportadoraOpcaoPedido) => ({
+      id: t.id,
+      nome: t.nome,
+      veiculo_placa: t.veiculo_placa ?? null,
+      veiculo_uf: t.veiculo_uf ?? null,
+    }),
+  );
 
   const createMutation = useMutation({
     mutationFn: (data: CreatePedidoDto) => pedidosService.criar(data),

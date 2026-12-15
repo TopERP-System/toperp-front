@@ -53,7 +53,18 @@ export interface Transportadora {
   
   /** Observações (opcional) */
   observacoes?: string | null;
-  
+
+  /** Código ANTT (RNTRC): sai na NF-e junto com a placa (task 025) */
+  rntrc?: string | null;
+
+  /** Veículo padrão: placa e UF são copiadas para o pedido ao escolher a transportadora */
+  veiculo_placa?: string | null;
+  veiculo_uf?: string | null;
+  veiculo_tipo?: string | null;
+  veiculo_carroceria?: string | null;
+  veiculo_renavam?: string | null;
+  veiculo_capacidade_kg?: number | null;
+
   /** Pedidos vinculados (se incluído na resposta) */
   pedidos?: Pedido[];
   
@@ -157,6 +168,15 @@ export interface CreateTransportadoraDto {
   
   /** Observações (opcional) */
   observacoes?: string;
+
+  /** Código ANTT e veículo padrão (task 025). '' ou null limpa. */
+  rntrc?: string | null;
+  veiculo_placa?: string | null;
+  veiculo_uf?: string | null;
+  veiculo_tipo?: string | null;
+  veiculo_carroceria?: string | null;
+  veiculo_renavam?: string | null;
+  veiculo_capacidade_kg?: number | null;
 }
 
 /**

@@ -10,10 +10,61 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { formatCEP, formatDocument, formatTelefone } from '@/lib/validators';
+import { erroPlacaEUf, normalizarPlaca, TIPOS_CARROCERIA, TIPOS_VEICULO } from '@/lib/veiculo';
 import { CreateTransportadoraDto, Transportadora } from '@/types/carrier';
-import { Building2, Circle, FileText, Hash, Info, Loader2, Mail, MapPin, Phone, User } from 'lucide-react';
+import { Building2, Circle, FileText, Hash, Info, Loader2, Mail, MapPin, Phone, Truck, User } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+
+/** Campos do veículo padrão e do código ANTT, como texto do formulário (task 025). */
+interface VeiculoForm {
+  rntrc: string;
+  placa: string;
+  uf: string;
+  tipo: string;
+  carroceria: string;
+  renavam: string;
+  capacidade: string;
+}
+
+const VEICULO_VAZIO: VeiculoForm = {
+  rntrc: '',
+  placa: '',
+  uf: '',
+  tipo: '',
+  carroceria: '',
+  renavam: '',
+  capacidade: '',
+};
+
+function veiculoDaTransportadora(carrier?: Transportadora | null): VeiculoForm {
+  if (!carrier) return VEICULO_VAZIO;
+  return {
+    rntrc: carrier.rntrc || '',
+    placa: carrier.veiculo_placa || '',
+    uf: carrier.veiculo_uf || '',
+    tipo: carrier.veiculo_tipo || '',
+    carroceria: carrier.veiculo_carroceria || '',
+    renavam: carrier.veiculo_renavam || '',
+    capacidade:
+      carrier.veiculo_capacidade_kg != null ? String(carrier.veiculo_capacidade_kg) : '',
+  };
+}
+
+/** Texto do formulário → payload. Vazio vira null, para limpar no backend. */
+function veiculoParaPayload(v: VeiculoForm): Partial<CreateTransportadoraDto> {
+  const texto = (s: string) => s.trim() || null;
+  const capacidade = Number(v.capacidade.replace(/\./g, '').replace(',', '.'));
+  return {
+    rntrc: texto(v.rntrc),
+    veiculo_placa: normalizarPlaca(v.placa) || null,
+    veiculo_uf: texto(v.uf)?.toUpperCase() ?? null,
+    veiculo_tipo: texto(v.tipo),
+    veiculo_carroceria: texto(v.carroceria),
+    veiculo_renavam: v.renavam.replace(/\D/g, '') || null,
+    veiculo_capacidade_kg: v.capacidade.trim() && Number.isFinite(capacidade) ? capacidade : null,
+  };
+}
 
 interface CarrierFormProps {
   /** Controla visibilidade do modal */
@@ -63,6 +114,13 @@ export function CarrierForm({
   const [contatoError, setContatoError] = useState<string>('');
   const [telefoneError, setTelefoneError] = useState<string>('');
   const [emailError, setEmailError] = useState<string>('');
+  const [veiculo, setVeiculo] = useState<VeiculoForm>(VEICULO_VAZIO);
+  const [veiculoError, setVeiculoError] = useState<string>('');
+
+  useEffect(() => {
+    setVeiculo(veiculoDaTransportadora(carrier));
+    setVeiculoError('');
+  }, [carrier, isOpen]);
 
   useEffect(() => {
     if (carrier) {
@@ -130,6 +188,7 @@ export function CarrierForm({
     setContatoError('');
     setTelefoneError('');
     setEmailError('');
+    setVeiculoError('');
 
     const nomeVal = (formData.nome || '').trim();
     if (nomeVal.length < 3) {
@@ -177,11 +236,20 @@ export function CarrierForm({
       return;
     }
 
+    // Veículo padrão (task 025): placa e UF valem juntas
+    const erroVeiculo = erroPlacaEUf(veiculo.placa, veiculo.uf);
+    if (erroVeiculo) {
+      const campoVeiculo = erroVeiculo.startsWith('Informe a UF') ? 'veiculo_uf' : 'veiculo_placa';
+      avisarErro(campoVeiculo, erroVeiculo, setVeiculoError);
+      return;
+    }
+
     const payload: CreateTransportadoraDto = {
       ...formData,
       nome: nomeVal,
       contato: contatoVal, // Obrigatório na criação (já validado), opcional na edição (backend ignora se vazio)
       email: emailVal,
+      ...veiculoParaPayload(veiculo),
     };
     if (documentoLimpo) {
       payload.cnpj = documentoLimpo;
@@ -534,6 +602,135 @@ export function CarrierForm({
                   />
                 </div>
               </div>
+            </div>
+          </div>
+
+          {/* Seção: Veículo e código ANTT (task 025) */}
+          <div className="bg-card border rounded-lg p-6 space-y-6">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="p-2 rounded-lg bg-amber-500/10">
+                <Truck className="w-5 h-5 text-amber-500" />
+              </div>
+              <div>
+                <h3 className="text-lg font-semibold">Veículo e código ANTT</h3>
+                <p className="text-sm text-muted-foreground">
+                  Placa, UF e ANTT saem na nota fiscal. A placa vem para o pedido ao escolher esta
+                  transportadora e pode ser trocada lá.
+                </p>
+              </div>
+            </div>
+            <div className="space-y-6">
+              <div className="grid grid-cols-3 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="veiculo_placa">Placa do veículo</Label>
+                  <Input
+                    id="veiculo_placa"
+                    value={veiculo.placa}
+                    onChange={(e) => {
+                      setVeiculo({ ...veiculo, placa: normalizarPlaca(e.target.value) });
+                      setVeiculoError('');
+                    }}
+                    placeholder="ABC1D23"
+                    maxLength={8}
+                    className={veiculoError ? 'border-destructive' : ''}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="veiculo_uf">UF da placa</Label>
+                  <Input
+                    id="veiculo_uf"
+                    value={veiculo.uf}
+                    onChange={(e) => {
+                      setVeiculo({ ...veiculo, uf: e.target.value.toUpperCase().slice(0, 2) });
+                      setVeiculoError('');
+                    }}
+                    placeholder="MG"
+                    maxLength={2}
+                    className={veiculoError ? 'border-destructive' : ''}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="rntrc">Código ANTT (RNTRC)</Label>
+                  <Input
+                    id="rntrc"
+                    value={veiculo.rntrc}
+                    onChange={(e) =>
+                      setVeiculo({ ...veiculo, rntrc: e.target.value.replace(/\s+/g, '').slice(0, 20) })
+                    }
+                    placeholder="Ex.: 012345678"
+                    maxLength={20}
+                  />
+                </div>
+              </div>
+              {veiculoError && <p className="text-sm text-destructive">{veiculoError}</p>}
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="veiculo_tipo">Tipo do veículo</Label>
+                  <Input
+                    id="veiculo_tipo"
+                    list="tipos-veiculo"
+                    value={veiculo.tipo}
+                    onChange={(e) => setVeiculo({ ...veiculo, tipo: e.target.value.slice(0, 30) })}
+                    placeholder="Truck, Toco, Carreta…"
+                    maxLength={30}
+                  />
+                  <datalist id="tipos-veiculo">
+                    {TIPOS_VEICULO.map((t) => (
+                      <option key={t} value={t} />
+                    ))}
+                  </datalist>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="veiculo_carroceria">Tipo de carroceria</Label>
+                  <Input
+                    id="veiculo_carroceria"
+                    list="tipos-carroceria"
+                    value={veiculo.carroceria}
+                    onChange={(e) =>
+                      setVeiculo({ ...veiculo, carroceria: e.target.value.slice(0, 30) })
+                    }
+                    placeholder="Fechada/Baú, Aberta…"
+                    maxLength={30}
+                  />
+                  <datalist id="tipos-carroceria">
+                    {TIPOS_CARROCERIA.map((t) => (
+                      <option key={t} value={t} />
+                    ))}
+                  </datalist>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="veiculo_renavam">RENAVAM</Label>
+                  <Input
+                    id="veiculo_renavam"
+                    inputMode="numeric"
+                    value={veiculo.renavam}
+                    onChange={(e) =>
+                      setVeiculo({ ...veiculo, renavam: e.target.value.replace(/\D/g, '').slice(0, 11) })
+                    }
+                    placeholder="11 dígitos"
+                    maxLength={11}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="veiculo_capacidade">Capacidade de carga (kg)</Label>
+                  <Input
+                    id="veiculo_capacidade"
+                    inputMode="decimal"
+                    value={veiculo.capacidade}
+                    onChange={(e) =>
+                      setVeiculo({ ...veiculo, capacidade: e.target.value.replace(/[^\d.,]/g, '') })
+                    }
+                    placeholder="Ex.: 21000"
+                  />
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Na nota saem só placa, UF e ANTT. Os demais dados ficam no cadastro.
+              </p>
             </div>
           </div>
 

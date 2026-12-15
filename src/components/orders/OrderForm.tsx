@@ -61,6 +61,7 @@ import {
   MODALIDADE_FRETE_SEM_TRANSPORTE,
   parseModalidadeFrete,
 } from '@/lib/modalidade-frete';
+import { erroPlacaEUf, normalizarPlaca } from '@/lib/veiculo';
 
 /** Interpreta string YYYY-MM-DD como data local (evita dia anterior em UTC). */
 function parseDataLocal(value: string): Date {
@@ -111,6 +112,14 @@ function usePrevious<T>(value: T): T | undefined {
   return ref.current;
 }
 
+/** Transportadora no select do pedido; o veículo padrão é copiado para o pedido (task 025). */
+export interface TransportadoraOpcaoPedido {
+  id: number;
+  nome: string;
+  veiculo_placa?: string | null;
+  veiculo_uf?: string | null;
+}
+
 interface OrderFormProps {
   layout?: 'dialog' | 'page';
   isOpen: boolean;
@@ -121,7 +130,7 @@ interface OrderFormProps {
   clientes: Cliente[];
   fornecedores: Fornecedor[];
   produtos: Produto[];
-  transportadoras: Array<{ id: number; nome: string }>;
+  transportadoras: TransportadoraOpcaoPedido[];
   /** Pré-preenche o formulário ao gerar pedido a partir de uma previsão de receita. */
   draftFromPrevisao?: PedidoDraftFromPrevisao | null;
 }
@@ -179,6 +188,11 @@ export function OrderForm({
   const [transportadoraId, setTransportadoraId] = useState<number | undefined>(undefined);
   /** Modalidade do frete do pedido (null = não definida). */
   const [modalidadeFrete, setModalidadeFrete] = useState<number | null>(null);
+  /** Placa e UF do veículo que leva a carga (task 025): vêm da transportadora, editáveis. */
+  const [veiculoPlaca, setVeiculoPlaca] = useState('');
+  const [veiculoUf, setVeiculoUf] = useState('');
+  /** Transportadora cujo veículo está no formulário: só trocar a transportadora troca a placa. */
+  const veiculoDaTransportadoraRef = useRef<number | undefined>(undefined);
   /**
    * Último frete padrão aplicado a partir do cliente (pedido novo). Campo que o usuário não
    * mexeu acompanha o cliente escolhido; o que ele alterou fica como está.
@@ -355,9 +369,23 @@ export function OrderForm({
     };
   }, [dadosClientePedido, tipo, clienteId, order]);
 
+  // Trocar a transportadora (pelo select, pelo padrão do cliente ou cadastro rápido) traz o
+  // veículo padrão dela. Carregar um pedido salvo não passa por aqui: mantém a placa do pedido.
+  useEffect(() => {
+    if (veiculoDaTransportadoraRef.current === transportadoraId) return;
+    veiculoDaTransportadoraRef.current = transportadoraId;
+    const transportadora = transportadorasLista.find((t) => t.id === transportadoraId);
+    setVeiculoPlaca(transportadora?.veiculo_placa ?? '');
+    setVeiculoUf(transportadora?.veiculo_uf ?? '');
+  }, [transportadoraId, transportadorasLista]);
+
   const handleModalidadeFreteChange = (valor: string) => {
     const nova = valor === 'nenhuma' ? null : Number(valor);
     setModalidadeFrete(nova);
+    if (nova === MODALIDADE_FRETE_SEM_TRANSPORTE) {
+      setVeiculoPlaca('');
+      setVeiculoUf('');
+    }
     if (nova === MODALIDADE_FRETE_SEM_TRANSPORTE && transportadoraId !== undefined) {
       setTransportadoraId(undefined);
       toast.info('Sem transporte não usa transportadora: a transportadora foi removida do pedido.');
@@ -453,6 +481,9 @@ export function OrderForm({
     setFornecedorId(undefined);
     setTransportadoraId(undefined);
     setModalidadeFrete(null);
+    veiculoDaTransportadoraRef.current = undefined;
+    setVeiculoPlaca('');
+    setVeiculoUf('');
     fretePadraoAplicadoRef.current = null;
     setRocaId(undefined);
     setDataPedido(new Date().toISOString().split('T')[0]);
@@ -498,7 +529,10 @@ export function OrderForm({
         setTipo(order.tipo);
         setClienteId(order.cliente_id);
         setFornecedorId(order.fornecedor_id);
+        veiculoDaTransportadoraRef.current = order.transportadora_id ?? undefined;
         setTransportadoraId(order.transportadora_id ?? undefined);
+        setVeiculoPlaca(order.veiculo_placa ?? '');
+        setVeiculoUf(order.veiculo_uf ?? '');
         setModalidadeFrete(parseModalidadeFrete(order.modalidade_frete));
         const rocaPedido = order.roca_id ?? (order as { rocaId?: number }).rocaId;
         setRocaId(rocaPedido != null && rocaPedido > 0 ? Number(rocaPedido) : undefined);
@@ -1055,6 +1089,13 @@ export function OrderForm({
       return;
     }
 
+    const veiculoNoPedido = tipo === 'VENDA' && modalidadeFrete !== MODALIDADE_FRETE_SEM_TRANSPORTE;
+    const erroVeiculo = veiculoNoPedido ? erroPlacaEUf(veiculoPlaca, veiculoUf) : null;
+    if (erroVeiculo) {
+      toast.error(`Veículo: ${erroVeiculo}`);
+      return;
+    }
+
     const itensFormatados = itens
       .filter(item => item.produto_id && item.produto_id !== 0)
       .map(item => ({
@@ -1130,6 +1171,17 @@ export function OrderForm({
       // Na edição, null permite remover a transportadora
       transportadora_id: transportadoraId ?? (order ? null : undefined),
       modalidade_frete: tipo === 'VENDA' ? modalidadeFrete : undefined,
+      // Placa do veículo (task 025). Na edição, null limpa.
+      veiculo_placa: veiculoNoPedido
+        ? normalizarPlaca(veiculoPlaca) || (order ? null : undefined)
+        : order
+          ? null
+          : undefined,
+      veiculo_uf: veiculoNoPedido
+        ? veiculoUf.trim().toUpperCase() || (order ? null : undefined)
+        : order
+          ? null
+          : undefined,
       roca_id: rocaId,
       forma_pagamento: formaPagamentoPayload ?? formaPagamento,
       forma_pagamento_estrutural: formaEstrutural,
@@ -2030,6 +2082,35 @@ export function OrderForm({
                 </div>
 
               </div>
+
+              {tipo === 'VENDA' && modalidadeFrete !== MODALIDADE_FRETE_SEM_TRANSPORTE && (
+                <div className="grid grid-cols-3 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="pedido-veiculo-placa">Placa do veículo</Label>
+                    <Input
+                      id="pedido-veiculo-placa"
+                      value={veiculoPlaca}
+                      onChange={(e) => setVeiculoPlaca(normalizarPlaca(e.target.value))}
+                      placeholder="ABC1D23"
+                      maxLength={8}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="pedido-veiculo-uf">UF da placa</Label>
+                    <Input
+                      id="pedido-veiculo-uf"
+                      value={veiculoUf}
+                      onChange={(e) => setVeiculoUf(e.target.value.toUpperCase().slice(0, 2))}
+                      placeholder="MG"
+                      maxLength={2}
+                    />
+                  </div>
+                  <p className="self-end pb-2 text-xs text-muted-foreground">
+                    Sai na nota fiscal junto com o código ANTT da transportadora. Vem do cadastro da
+                    transportadora; troque aqui se o veículo for outro.
+                  </p>
+                </div>
+              )}
 
               <div className="grid grid-cols-3 gap-4">
                 <div className="space-y-2">

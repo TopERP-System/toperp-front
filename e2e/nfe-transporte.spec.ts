@@ -36,6 +36,7 @@ const TRANSPORTADORA = {
   inscricao_estadual: "123456789110",
   cidade: "Camanducaia",
   estado: "MG",
+  rntrc: "012345678",
 };
 
 function preEmissao(transporte: Record<string, unknown>, faltantes: unknown[] = []) {
@@ -71,7 +72,12 @@ function preEmissao(transporte: Record<string, unknown>, faltantes: unknown[] = 
   };
 }
 
-async function simularApi(page: Page, transporte: Record<string, unknown> = {}, faltantes: unknown[] = []) {
+async function simularApi(
+  page: Page,
+  transporte: Record<string, unknown> = {},
+  faltantes: unknown[] = [],
+  avisos: string[] = [],
+) {
   const emissoes: Record<string, unknown>[] = [];
   await page.addInitScript((token) => {
     localStorage.setItem("access_token", token);
@@ -88,7 +94,9 @@ async function simularApi(page: Page, transporte: Record<string, unknown> = {}, 
     const json = (body: Json, status = 200) =>
       route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 
-    if (caminho === "/pedidos/10/nota-fiscal/pre-emissao") return json(preEmissao(transporte, faltantes));
+    if (caminho === "/pedidos/10/nota-fiscal/pre-emissao") {
+      return json({ ...preEmissao(transporte, faltantes), avisos });
+    }
     if (caminho === "/pedidos/10/nota-fiscal/emitir" && req.method() === "POST") {
       emissoes.push(req.postDataJSON() as Record<string, unknown>);
       return json({ id: 1, pedido_id: 10, status: "authorized", numero_nf: 123 });
@@ -102,7 +110,8 @@ async function simularApi(page: Page, transporte: Record<string, unknown> = {}, 
 
 async function abrirEmissao(page: Page) {
   await page.goto("/pedidos");
-  await page.getByTitle("Ações").filter({ visible: true }).first().click();
+  // exact: sem ele, "Ações" casa também com o link "Movimentações" do menu lateral
+  await page.getByTitle("Ações", { exact: true }).filter({ visible: true }).first().click();
   await page.getByRole("menuitem", { name: "Emitir nota fiscal" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: "Transporte" })).toBeVisible();
@@ -116,7 +125,7 @@ test.describe("NF-e — transporte na pré-emissão", () => {
 
     await expect(dialog.getByText("Por conta do remetente (CIF)")).toBeVisible();
     await expect(dialog.getByText("Rápido Transportes", { exact: true })).toBeVisible();
-    await expect(dialog.getByText(/ainda não saem na NF-e/)).toBeVisible();
+    await expect(dialog.getByText("Sem placa no pedido")).toBeVisible();
 
     // Peso líquido vem sugerido; bruto começa vazio
     await expect(dialog.getByLabel("Peso líquido (kg)")).toHaveValue("120,5");
@@ -178,6 +187,55 @@ test.describe("NF-e — transporte na pré-emissão", () => {
     await abrirEmissao(page);
 
     await expect(page.getByText(/UF da transportadora/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Emitir NF-e" })).toBeDisabled();
+  });
+});
+
+test.describe("NF-e — veículo e código ANTT (task 025)", () => {
+  test("mostra a placa do pedido e o ANTT da transportadora", async ({ page }) => {
+    await simularApi(page, {
+      veiculo: { placa: "TSW6H88", uf: "RN", rntrc: "012345678" },
+      veiculo_omitido_interestadual: false,
+    });
+    const dialog = await abrirEmissao(page);
+
+    await expect(dialog.getByText("TSW6H88 / RN", { exact: true })).toBeVisible();
+    await expect(dialog.getByText("012345678", { exact: true })).toBeVisible();
+  });
+
+  test("venda para outro estado: placa e ANTT vão nas informações complementares, sem bloquear", async ({ page }) => {
+    await simularApi(
+      page,
+      {
+        veiculo: { placa: "TSW6H88", uf: "RN", rntrc: "012345678" },
+        veiculo_omitido_interestadual: true,
+        veiculo_informacao_complementar: "Veículo: placa TSW6H88/RN - ANTT (RNTRC) 012345678",
+      },
+      [],
+      ["Venda para outro estado: a placa TSW6H88 e o código ANTT vão nas informações complementares da nota, porque a SEFAZ não aceita o veículo nos campos próprios nessa operação (rejeição 868)."],
+    );
+    const dialog = await abrirEmissao(page);
+
+    await expect(dialog.getByText(/vai nas informações complementares \(venda para outro estado\)/)).toBeVisible();
+    await expect(dialog.getByText(/rejeição 868/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Emitir NF-e" })).toBeEnabled();
+  });
+
+  test("placa inválida no pedido bloqueia a emissão", async ({ page }) => {
+    await simularApi(
+      page,
+      { veiculo: { placa: "TSW6H8", uf: "RN", rntrc: null }, veiculo_omitido_interestadual: false },
+      [
+        {
+          campo: "transporte.veiculo",
+          label: "Placa do veículo inválida (use ABC1234 ou ABC1D23) — corrija no pedido",
+          secao: "transporte",
+        },
+      ],
+    );
+    await abrirEmissao(page);
+
+    await expect(page.getByText(/Placa do veículo inválida/)).toBeVisible();
     await expect(page.getByRole("button", { name: "Emitir NF-e" })).toBeDisabled();
   });
 });
