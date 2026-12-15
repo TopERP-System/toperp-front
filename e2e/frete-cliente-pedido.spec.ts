@@ -14,13 +14,43 @@ function tokenFalso(): string {
 }
 
 const TRANSPORTADORAS = [
-  { id: 3, nome: "Rápido Transportes LTDA", nome_fantasia: "Rápido Transportes", ativo: true },
+  {
+    id: 3,
+    nome: "Rápido Transportes LTDA",
+    nome_fantasia: "Rápido Transportes",
+    ativo: true,
+    veiculo_placa: "TSW6H88",
+    veiculo_uf: "RN",
+    rntrc: "012345678",
+  },
   { id: 4, nome: "Lenta Cargas", nome_fantasia: null, ativo: true },
 ];
 const CLIENTES = [
   { id: 1, nome: "Cliente Com Frete", statusCliente: "ATIVO", tipoPessoa: "PESSOA_FISICA", cpf_cnpj: "" },
   { id: 2, nome: "Cliente Sem Frete", statusCliente: "ATIVO", tipoPessoa: "PESSOA_FISICA", cpf_cnpj: "" },
 ];
+/** Pedido já salvo com placa própria, diferente do veículo padrão da transportadora 3. */
+const PEDIDO_SALVO = {
+  id: 10,
+  numero_pedido: "PV-10",
+  tipo: "VENDA",
+  status: "ABERTO",
+  cliente_id: 1,
+  cliente: { id: 1, nome: "Cliente Com Frete" },
+  transportadora_id: 3,
+  modalidade_frete: 0,
+  veiculo_placa: "ABC1D23",
+  veiculo_uf: "MG",
+  forma_pagamento: "PIX",
+  data_pedido: "2026-12-10",
+  subtotal: 0,
+  desconto_valor: 0,
+  desconto_percentual: 0,
+  frete: 0,
+  outras_taxas: 0,
+  valor_total: 0,
+  itens: [],
+};
 const CONDICAO_PIX = { id: 9, descricao: "À vista", forma_pagamento: "PIX", parcelado: false, padrao: true };
 
 async function simularApi(page: Page) {
@@ -63,10 +93,19 @@ async function simularApi(page: Page) {
     if (/^\/clientes\/\d+\/limite-credito$/.test(caminho)) {
       return json({ limite_total: null, valor_utilizado: 0, valor_disponivel: null, ultrapassou_limite: false });
     }
+    if (caminho === "/pedidos/10") return json(PEDIDO_SALVO);
     if (caminho === "/configuracoes") return json({ rotulo_roca: "Empresa" });
     return json([]);
   });
   return { criados };
+}
+
+/** Cliente do pedido: campo de busca (ParceiroCombobox), não mais um select. */
+async function escolherCliente(page: Page, nome: string) {
+  const campo = page.locator('input[role="combobox"]').first();
+  await campo.click();
+  await campo.fill(nome);
+  await page.getByRole("option", { name: nome }).click();
 }
 
 test.describe("frete padrão do cliente", () => {
@@ -105,8 +144,7 @@ test.describe("pedido novo puxa o frete do cliente", () => {
     await simularApi(page);
     await page.goto("/pedidos/novo");
 
-    await page.getByRole("combobox").filter({ hasText: "Selecione um cliente" }).click();
-    await page.getByRole("option", { name: "Cliente Com Frete" }).click();
+    await escolherCliente(page, "Cliente Com Frete");
 
     const modalidade = page.getByRole("combobox", { name: "Modalidade do frete do pedido" });
     const transportadora = page.getByRole("combobox", { name: "Transportadora do pedido" });
@@ -114,8 +152,7 @@ test.describe("pedido novo puxa o frete do cliente", () => {
     await expect(transportadora).toHaveText(/Rápido Transportes/);
 
     // Cliente sem padrão: campos que o usuário não mexeu acompanham (ficam vazios)
-    await page.getByRole("combobox").filter({ hasText: "Cliente Com Frete" }).click();
-    await page.getByRole("option", { name: "Cliente Sem Frete" }).click();
+    await escolherCliente(page, "Cliente Sem Frete");
     await expect(modalidade).toHaveText(/Não definida/);
     await expect(transportadora).toHaveText(/Selecione uma transportadora/);
 
@@ -132,19 +169,65 @@ test.describe("pedido novo puxa o frete do cliente", () => {
     await simularApi(page);
     await page.goto("/pedidos/novo");
 
-    await page.getByRole("combobox").filter({ hasText: "Selecione um cliente" }).click();
-    await page.getByRole("option", { name: "Cliente Sem Frete" }).click();
+    await escolherCliente(page, "Cliente Sem Frete");
     const transportadora = page.getByRole("combobox", { name: "Transportadora do pedido" });
     await transportadora.click();
     await page.getByRole("option", { name: "Lenta Cargas" }).click();
 
-    await page.getByRole("combobox").filter({ hasText: "Cliente Sem Frete" }).click();
-    await page.getByRole("option", { name: "Cliente Com Frete" }).click();
+    await escolherCliente(page, "Cliente Com Frete");
 
     // Transportadora escolhida pelo usuário fica; a modalidade (não mexida) vem do cliente
     await expect(transportadora).toHaveText(/Lenta Cargas/);
     await expect(page.getByRole("combobox", { name: "Modalidade do frete do pedido" })).toHaveText(
       /Por conta do remetente \(CIF\)/,
     );
+  });
+});
+
+test.describe("pedido: placa do veículo (task 025)", () => {
+  test("vem do veículo padrão da transportadora, troca junto e some em 'sem transporte'", async ({ page }) => {
+    await simularApi(page);
+    await page.goto("/pedidos/novo");
+
+    await escolherCliente(page, "Cliente Com Frete");
+
+    const placa = page.getByLabel("Placa do veículo");
+    const uf = page.getByLabel("UF da placa");
+    // Transportadora padrão do cliente traz o veículo padrão dela
+    await expect(placa).toHaveValue("TSW6H88");
+    await expect(uf).toHaveValue("RN");
+
+    // Placa trocada só neste pedido: digitada com hífen e minúscula, fica normalizada
+    await placa.fill("abc-1d23");
+    await expect(placa).toHaveValue("ABC1D23");
+
+    // Outra transportadora (sem veículo padrão): a placa acompanha
+    const transportadora = page.getByRole("combobox", { name: "Transportadora do pedido" });
+    await transportadora.click();
+    await page.getByRole("option", { name: "Lenta Cargas" }).click();
+    await expect(placa).toHaveValue("");
+    await expect(uf).toHaveValue("");
+
+    // Sem transporte: não há veículo
+    await page.getByRole("combobox", { name: "Modalidade do frete do pedido" }).click();
+    await page.getByRole("option", { name: "Sem transporte" }).click();
+    await expect(placa).toBeHidden();
+  });
+
+  test("pedido salvo mantém a própria placa; trocar a transportadora traz a do cadastro", async ({ page }) => {
+    await simularApi(page);
+    await page.goto("/pedidos/10/editar");
+
+    const placa = page.getByLabel("Placa do veículo");
+    await expect(placa).toHaveValue("ABC1D23");
+    await expect(page.getByLabel("UF da placa")).toHaveValue("MG");
+
+    const transportadora = page.getByRole("combobox", { name: "Transportadora do pedido" });
+    await transportadora.click();
+    await page.getByRole("option", { name: "Lenta Cargas" }).click();
+    await expect(placa).toHaveValue("");
+    await transportadora.click();
+    await page.getByRole("option", { name: "Rápido Transportes LTDA" }).click();
+    await expect(placa).toHaveValue("TSW6H88");
   });
 });

@@ -615,7 +615,7 @@ export function EmitirNotaFiscalDialog({
               {(data.avisos?.length ?? 0) > 0 && (
                 <Alert className="border-amber-500/50 bg-amber-500/5 text-amber-900 dark:text-amber-200 [&>svg]:text-amber-600">
                   <AlertTriangle className="h-4 w-4" />
-                  <AlertTitle>Tributação dos produtos ({data.avisos!.length})</AlertTitle>
+                  <AlertTitle>Avisos ({data.avisos!.length})</AlertTitle>
                   <AlertDescription>
                     <ul className="mt-2 list-disc pl-4 space-y-0.5 text-sm">
                       {data.avisos!.map((aviso) => (
@@ -623,8 +623,8 @@ export function EmitirNotaFiscalDialog({
                       ))}
                     </ul>
                     <p className="mt-2 text-xs opacity-80">
-                      A nota pode ser emitida assim. Para ajustar, edite o produto em Produtos › Editar ›
-                      Dados Fiscais.
+                      A nota pode ser emitida assim. Tributação: ajuste em Produtos › Editar › Dados
+                      Fiscais. Veículo: ajuste no pedido.
                     </p>
                   </AlertDescription>
                 </Alert>
@@ -718,6 +718,31 @@ export function EmitirNotaFiscalDialog({
                             [data.transporte.transportadora.cidade, data.transporte.transportadora.estado]
                               .filter(Boolean)
                               .join(' / ') || '—'
+                          }
+                        />
+                      </>
+                    )}
+                    {modalidadeEscolhida !== '9' && data.transporte.modalidade_frete !== 9 && (
+                      <>
+                        <ReadOnlyField
+                          label="Veículo (placa / UF)"
+                          value={
+                            data.transporte.veiculo
+                              ? [data.transporte.veiculo.placa, data.transporte.veiculo.uf]
+                                  .filter(Boolean)
+                                  .join(' / ') +
+                                (data.transporte.veiculo_omitido_interestadual
+                                  ? ' — vai nas informações complementares (venda para outro estado)'
+                                  : '')
+                              : 'Sem placa no pedido'
+                          }
+                        />
+                        <ReadOnlyField
+                          label="Código ANTT (RNTRC)"
+                          value={
+                            data.transporte.veiculo?.rntrc ||
+                            data.transporte.transportadora?.rntrc ||
+                            'Não cadastrado na transportadora'
                           }
                         />
                       </>

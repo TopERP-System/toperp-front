@@ -173,12 +173,23 @@ export interface NotaFiscalPreEmissaoTransportadora {
   bairro?: string | null;
   cidade?: string | null;
   estado?: string | null;
+  /** Código ANTT (RNTRC), task 025. */
+  rntrc?: string | null;
 }
 
 export interface NotaFiscalPreEmissaoTransporte {
   /** Modalidade do frete do pedido; null = pedido antigo (escolher na emissão). */
   modalidade_frete: number | null;
   transportadora: NotaFiscalPreEmissaoTransportadora | null;
+  /** Veículo do pedido (task 025): placa/UF do pedido e ANTT da transportadora. */
+  veiculo?: { placa: string; uf: string | null; rntrc: string | null } | null;
+  /**
+   * Venda para outro estado: o veículo não vai nos campos próprios (a SEFAZ rejeita — 868)
+   * e sim nas informações complementares (`veiculo_informacao_complementar`).
+   */
+  veiculo_omitido_interestadual?: boolean;
+  /** Texto do veículo nas informações complementares; null quando vai nos campos próprios. */
+  veiculo_informacao_complementar?: string | null;
   /** Peso líquido calculado pelos itens (kg) ou null. */
   peso_liquido_sugerido: number | null;
   itens_sem_peso: number;

@@ -78,6 +78,9 @@ export interface Pedido {
   transportadora_id?: number;
   /** Modalidade do frete (0,1,2,3,4,9) definida no pedido. */
   modalidade_frete?: number | null;
+  /** Placa e UF do veículo que leva a carga (task 025). */
+  veiculo_placa?: string | null;
+  veiculo_uf?: string | null;
   transportadora?: {
     id: number;
     nome: string;
@@ -132,6 +135,9 @@ export interface CreatePedidoDto {
   transportadora_id?: number | null;
   /** Modalidade do frete (0,1,2,3,4,9). null limpa. */
   modalidade_frete?: number | null;
+  /** Placa do veículo (ABC1234/ABC1D23) e UF da placa. null limpa. */
+  veiculo_placa?: string | null;
+  veiculo_uf?: string | null;
   /** Roça vinculada (opcional). */
   roca_id?: number;
   data_pedido: string;
