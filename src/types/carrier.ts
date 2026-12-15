@@ -15,7 +15,7 @@ export interface Transportadora {
   /** Nome do contato na transportadora (obrigatório na criação, pode ser null em registros antigos) */
   contato?: string | null;
   
-  /** CNPJ formatado ou apenas números (opcional, único) */
+  /** CPF (autônomo) ou CNPJ, formatado ou só números (opcional, único) */
   cnpj?: string | null;
   
   /** Inscrição estadual (opcional) */
@@ -130,7 +130,7 @@ export interface CreateTransportadoraDto {
   /** Nome fantasia (opcional, máx 255 caracteres) */
   nome_fantasia?: string;
   
-  /** CNPJ formatado ou apenas números (opcional, 14 dígitos, único) */
+  /** CPF (11 dígitos) ou CNPJ (14 dígitos), formatado ou só números (opcional, único) */
   cnpj?: string;
   
   /** Inscrição estadual (opcional, máx 50 caracteres) */
@@ -194,7 +194,7 @@ export interface ListarTransportadorasParams {
   /** Itens por página (padrão: 15) */
   limit?: number;
   
-  /** Termo de busca (nome, nome_fantasia ou CNPJ) */
+  /** Termo de busca (nome, nome_fantasia ou CPF/CNPJ) */
   termo?: string;
   
   /** Apenas transportadoras ativas (padrão: false) */

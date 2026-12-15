@@ -2,6 +2,7 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
+import { formatDocument } from '@/lib/validators';
 import { Transportadora } from '@/types/carrier';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -57,8 +58,8 @@ export function CarrierViewDialog({ isOpen, onClose, carrier }: CarrierViewDialo
               )}
               {carrier.cnpj && (
                 <div>
-                  <Label className="text-muted-foreground">CNPJ</Label>
-                  <p className="font-medium font-mono">{carrier.cnpj}</p>
+                  <Label className="text-muted-foreground">CPF/CNPJ</Label>
+                  <p className="font-medium font-mono">{formatDocument(carrier.cnpj)}</p>
                 </div>
               )}
               {carrier.inscricao_estadual && (

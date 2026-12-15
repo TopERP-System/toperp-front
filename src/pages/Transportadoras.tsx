@@ -100,7 +100,7 @@ export default function Transportadoras() {
                 <SearchInput
                   value={searchTerm}
                   onChange={handleSearch}
-                  placeholder="Buscar por nome ou CNPJ..."
+                  placeholder="Buscar por nome ou CPF/CNPJ..."
                 />
               </div>
             </div>
