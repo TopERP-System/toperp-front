@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button';
+import { formatDocument } from '@/lib/validators';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -93,7 +94,7 @@ export function CarrierTable({
         <TableHeader>
           <TableRow>
             <TableHead>Transportadora</TableHead>
-            <TableHead>CNPJ</TableHead>
+            <TableHead>CPF/CNPJ</TableHead>
             <TableHead>Cidade/UF</TableHead>
             <TableHead>Contato</TableHead>
             <TableHead>Status</TableHead>
@@ -119,7 +120,7 @@ export function CarrierTable({
                 </div>
               </TableCell>
               <TableCell>
-                <span className="font-mono text-sm">{carrier.cnpj || '--'}</span>
+                <span className="font-mono text-sm">{carrier.cnpj ? formatDocument(carrier.cnpj) : '--'}</span>
               </TableCell>
               <TableCell>
                 <div className="flex items-center gap-1">

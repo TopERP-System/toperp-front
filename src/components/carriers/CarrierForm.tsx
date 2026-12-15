@@ -9,7 +9,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { formatCEP, formatCNPJ, formatTelefone } from '@/lib/validators';
+import { formatCEP, formatDocument, formatTelefone } from '@/lib/validators';
 import { CreateTransportadoraDto, Transportadora } from '@/types/carrier';
 import { Building2, Circle, FileText, Hash, Info, Loader2, Mail, MapPin, Phone, User } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -58,6 +58,8 @@ export function CarrierForm({
     observacoes: '',
   });
 
+  const [nomeError, setNomeError] = useState<string>('');
+  const [documentoError, setDocumentoError] = useState<string>('');
   const [contatoError, setContatoError] = useState<string>('');
   const [telefoneError, setTelefoneError] = useState<string>('');
   const [emailError, setEmailError] = useState<string>('');
@@ -105,73 +107,84 @@ export function CarrierForm({
     }
   }, [carrier, isOpen]);
 
+  /**
+   * Mostra o erro no campo, em toast, e rola até ele: o botão fica no fim de um modal com
+   * rolagem e o campo com problema pode estar fora de vista (task 026).
+   */
+  const avisarErro = (
+    campoId: string,
+    mensagem: string,
+    setErro?: (mensagem: string) => void,
+  ) => {
+    setErro?.(mensagem);
+    toast.error(mensagem);
+    const campo = document.getElementById(campoId);
+    campo?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    campo?.focus({ preventScroll: true });
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setNomeError('');
+    setDocumentoError('');
     setContatoError('');
     setTelefoneError('');
     setEmailError('');
-    
-    // Validação básica
-    if (!formData.nome || formData.nome.trim().length < 3) {
+
+    const nomeVal = (formData.nome || '').trim();
+    if (nomeVal.length < 3) {
+      avisarErro('nome', 'O nome deve ter pelo menos 3 caracteres.', setNomeError);
       return;
     }
 
-    // Validação de contato (obrigatório na criação, opcional na edição)
-    if (!carrier) {
-      const contatoVal = (formData.contato || '').trim();
-      if (!contatoVal) {
-        setContatoError('O contato é obrigatório.');
-        toast.error('O contato é obrigatório.');
-        return;
-      }
-      if (contatoVal.length > 255) {
-        setContatoError('O contato deve ter entre 1 e 255 caracteres.');
-        toast.error('O contato deve ter entre 1 e 255 caracteres.');
-        return;
-      }
-    } else {
-      const contatoVal = (formData.contato || '').trim();
-      if (contatoVal && contatoVal.length > 255) {
-        setContatoError('O contato deve ter entre 1 e 255 caracteres.');
-        toast.error('O contato deve ter entre 1 e 255 caracteres.');
-        return;
-      }
+    // CPF (transportador autônomo) ou CNPJ, opcional
+    const documentoLimpo = (formData.cnpj || '').replace(/\D/g, '');
+    if (documentoLimpo && documentoLimpo.length !== 11 && documentoLimpo.length !== 14) {
+      avisarErro(
+        'cnpj',
+        `CPF/CNPJ incompleto: ${documentoLimpo.length} dígitos. Informe 11 (CPF) ou 14 (CNPJ).`,
+        setDocumentoError,
+      );
+      return;
     }
 
-    // Validação de telefone e e-mail (obrigatórios)
+    // Contato: obrigatório na criação, opcional na edição
+    const contatoVal = (formData.contato || '').trim();
+    if (!carrier && !contatoVal) {
+      avisarErro('contato', 'O contato é obrigatório.', setContatoError);
+      return;
+    }
+    if (contatoVal.length > 255) {
+      avisarErro('contato', 'O contato deve ter entre 1 e 255 caracteres.', setContatoError);
+      return;
+    }
+
+    // Telefone e e-mail: obrigatórios
     const telefoneVal = (formData.telefone || '').replace(/\D/g, '');
     if (telefoneVal.length < 10) {
-      setTelefoneError('O telefone é obrigatório (mínimo 10 dígitos).');
-      toast.error('O telefone é obrigatório (mínimo 10 dígitos).');
+      avisarErro('telefone', 'O telefone é obrigatório (mínimo 10 dígitos).', setTelefoneError);
       return;
     }
 
     const emailVal = (formData.email || '').trim();
     const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
     if (!emailVal) {
-      setEmailError('O e-mail é obrigatório.');
-      toast.error('O e-mail é obrigatório.');
+      avisarErro('email', 'O e-mail é obrigatório.', setEmailError);
       return;
     }
     if (!emailRegex.test(emailVal)) {
-      setEmailError('Digite um e-mail válido.');
-      toast.error('Digite um e-mail válido.');
+      avisarErro('email', 'Digite um e-mail válido.', setEmailError);
       return;
     }
 
-    const contatoTrimmed = (formData.contato ?? '').trim();
     const payload: CreateTransportadoraDto = {
       ...formData,
-      contato: contatoTrimmed, // Obrigatório na criação (já validado), opcional na edição (backend ignora se vazio)
+      nome: nomeVal,
+      contato: contatoVal, // Obrigatório na criação (já validado), opcional na edição (backend ignora se vazio)
+      email: emailVal,
     };
-
-    // Validação de CNPJ conforme GUIA_FRONTEND_CORRECOES_BACKEND.md
-    if (formData.cnpj) {
-      const cnpjLimpo = formData.cnpj.replace(/\D/g, '');
-      if (cnpjLimpo.length !== 14) {
-        return;
-      }
-      payload.cnpj = cnpjLimpo;
+    if (documentoLimpo) {
+      payload.cnpj = documentoLimpo;
     }
     onSubmit(payload);
   };
@@ -190,7 +203,7 @@ export function CarrierForm({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-8 pt-6">
+        <form onSubmit={handleSubmit} noValidate className="space-y-8 pt-6">
           {/* Seção: Informações Básicas */}
           <div className="bg-card border rounded-lg p-6 space-y-6">
             <div className="flex items-center gap-3 mb-4">
@@ -215,14 +228,18 @@ export function CarrierForm({
                 <Input
                   id="nome"
                   value={formData.nome}
-                  onChange={(e) =>
-                    setFormData({ ...formData, nome: e.target.value })
-                  }
+                  onChange={(e) => {
+                    setFormData({ ...formData, nome: e.target.value });
+                    setNomeError('');
+                  }}
                   placeholder="Nome da transportadora"
                   required
-                  minLength={3}
                   maxLength={255}
+                  className={nomeError ? 'border-destructive' : ''}
                 />
+                {nomeError && (
+                  <p className="text-sm text-destructive">{nomeError}</p>
+                )}
               </div>
 
               <div className="space-y-2">
@@ -245,26 +262,28 @@ export function CarrierForm({
                 <div className="space-y-2">
                   <Label className="flex items-center gap-2">
                     <Hash className="w-4 h-4 text-muted-foreground" />
-                    CNPJ
+                    CPF/CNPJ
                   </Label>
                   <Input
                     id="cnpj"
                     value={formData.cnpj || ''}
                     onChange={(e) => {
-                      // Remove tudo que não é número
-                      const apenasNumeros = e.target.value.replace(/\D/g, '');
-                      // Limita a 14 dígitos
-                      const limitado = apenasNumeros.slice(0, 14);
-                      // Formata apenas para exibição
-                      const formatted = formatCNPJ(limitado);
-                      setFormData({ ...formData, cnpj: formatted });
+                      // Só dígitos, até 14; formata quando fecha um CPF (11) ou CNPJ (14)
+                      const apenasNumeros = e.target.value.replace(/\D/g, '').slice(0, 14);
+                      setFormData({ ...formData, cnpj: formatDocument(apenasNumeros) });
+                      setDocumentoError('');
                     }}
-                    placeholder="12345678000190"
+                    placeholder="CPF ou CNPJ, só números"
                     maxLength={18}
+                    className={documentoError ? 'border-destructive' : ''}
                   />
-                  <p className="text-xs text-muted-foreground">
-                    Digite apenas números (14 dígitos)
-                  </p>
+                  {documentoError ? (
+                    <p className="text-sm text-destructive">{documentoError}</p>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      CPF (11 dígitos, autônomo) ou CNPJ (14 dígitos)
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-2">
