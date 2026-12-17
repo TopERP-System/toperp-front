@@ -68,6 +68,8 @@ export interface RelatorioGeralContasPagarQuery {
   contaBancariaId?: number;
   /** Só contas sem banco definido. */
   semContaBancaria?: boolean;
+  /** Centro de despesa (tipo do centro de custo), como nos Filtros Avançados da tela. */
+  tipoDespesaId?: number;
 }
 
 /** Filtros do relatório geral de contas a receber. */
@@ -284,6 +286,9 @@ class RelatoriosClienteService {
       params.append('conta_bancaria_id', String(filtros.contaBancariaId));
     } else if (filtros?.semContaBancaria) {
       params.append('sem_conta_bancaria', 'true');
+    }
+    if (filtros?.tipoDespesaId != null && filtros.tipoDespesaId > 0) {
+      params.append('tipo_despesa_id', String(filtros.tipoDespesaId));
     }
     if (filtros?.campoData === 'emissao' || filtros?.campoData === 'vencimento' || filtros?.campoData === 'pagamento') {
       params.append('campo_data', filtros.campoData);

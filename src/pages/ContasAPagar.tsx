@@ -84,6 +84,10 @@ import {
   valorInicialContaBancariaRelatorio,
 } from "@/lib/filtro-conta-bancaria-relatorio";
 import {
+  statusPreviewRelatorioGeral,
+  statusRelatorioGeralDaTela,
+} from "@/lib/relatorio-geral-pagar-filtros";
+import {
   type ContaFinanceira,
   type ContaFinanceiraAgrupada,
   CreateContaFinanceiraDto,
@@ -346,6 +350,8 @@ function ContasAPagar() {
   >("vencimento");
   const [relatorioGeralFornecedorId, setRelatorioGeralFornecedorId] = useState<number | null>(null);
   const [relatorioGeralRocaId, setRelatorioGeralRocaId] = useState<number | null>(null);
+  /** Centro de despesa (tipo do centro de custo): null = todos */
+  const [relatorioGeralTipoDespesaId, setRelatorioGeralTipoDespesaId] = useState<number | null>(null);
   /** "todas" | "sem_banco" | id da conta bancária */
   const [relatorioGeralContaBancaria, setRelatorioGeralContaBancaria] = useState<string>(
     CONTA_BANCARIA_RELATORIO_TODAS,
@@ -573,14 +579,12 @@ function ContasAPagar() {
       data_inicial: relatorioGeralDataInicial || undefined,
       data_final: relatorioGeralDataFinal || undefined,
       campo_data: relatorioGeralCampoData,
-      status:
-        relatorioGeralStatusFiltro !== "Todos"
-          ? relatorioGeralStatusFiltro
-          : undefined,
+      ...statusPreviewRelatorioGeral(relatorioGeralStatusFiltro),
       fornecedor_id: relatorioGeralFornecedorId ?? undefined,
       roca_id: relatorioGeralRocaId ?? undefined,
       conta_bancaria_id: relatorioGeralContaBancariaFiltro.contaBancariaId,
       sem_conta_bancaria: relatorioGeralContaBancariaFiltro.semContaBancaria,
+      tipo_despesa_id: relatorioGeralTipoDespesaId ?? undefined,
     }),
     [
       relatorioGeralDataInicial,
@@ -590,6 +594,7 @@ function ContasAPagar() {
       relatorioGeralFornecedorId,
       relatorioGeralRocaId,
       relatorioGeralContaBancariaFiltro,
+      relatorioGeralTipoDespesaId,
     ],
   );
 
@@ -626,6 +631,7 @@ function ContasAPagar() {
     if (
       relatorioGeralFornecedorId != null ||
       relatorioGeralRocaId != null ||
+      relatorioGeralTipoDespesaId != null ||
       relatorioGeralContaBancaria !== CONTA_BANCARIA_RELATORIO_TODAS
     ) {
       return "Não há contas a pagar para os filtros selecionados.";
@@ -643,6 +649,7 @@ function ContasAPagar() {
     relatorioGeralDataFinal,
     relatorioGeralFornecedorId,
     relatorioGeralRocaId,
+    relatorioGeralTipoDespesaId,
     relatorioGeralContaBancaria,
   ]);
 
@@ -657,6 +664,7 @@ function ContasAPagar() {
       campoData: relatorioGeralCampoData,
       fornecedorId: relatorioGeralFornecedorId ?? undefined,
       rocaId: relatorioGeralRocaId ?? undefined,
+      tipoDespesaId: relatorioGeralTipoDespesaId ?? undefined,
       ...relatorioGeralContaBancariaFiltro,
     }),
     [
@@ -666,6 +674,7 @@ function ContasAPagar() {
       relatorioGeralCampoData,
       relatorioGeralFornecedorId,
       relatorioGeralRocaId,
+      relatorioGeralTipoDespesaId,
       relatorioGeralContaBancariaFiltro,
     ],
   );
@@ -2687,10 +2696,18 @@ function ContasAPagar() {
                   onClick={() => {
                     setRelatorioGeralDataInicial(dataInicialFilter || "");
                     setRelatorioGeralDataFinal(dataFinalFilter || "");
-                    setRelatorioGeralStatusFiltro("Todos");
-                    setRelatorioGeralCampoData("vencimento");
+                    // Mesmos filtros da tela, para o total bater com o card "Total a Pagar".
+                    setRelatorioGeralStatusFiltro(
+                      statusRelatorioGeralDaTela(statusFilter, activeTab),
+                    );
+                    setRelatorioGeralCampoData(campoDataFilter);
                     setRelatorioGeralFornecedorId(fornecedorFilterId);
                     setRelatorioGeralRocaId(rocaFilterId);
+                    setRelatorioGeralTipoDespesaId(
+                      tipoDespesaFilterId != null && tipoDespesaFilterId > 0
+                        ? tipoDespesaFilterId
+                        : null,
+                    );
                     setRelatorioGeralContaBancaria(
                       valorInicialContaBancariaRelatorio(contaBancariaFilterId),
                     );
@@ -3560,8 +3577,8 @@ function ContasAPagar() {
               <DialogTitle>Relatório geral</DialogTitle>
               <DialogDescription>
                 Inclui dados da empresa e todos os lançamentos de contas a pagar conforme os
-                filtros selecionados (fornecedor, {rotulo.singularLower}, conta bancária, período
-                por data de vencimento, emissão ou pagamento e status).
+                filtros selecionados (fornecedor, {rotulo.singularLower}, conta bancária, centro de
+                despesa, período por data de vencimento, emissão ou pagamento e status).
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 pt-2">
@@ -3634,6 +3651,32 @@ function ContasAPagar() {
                           {cb.nome}
                           {cb.banco ? ` (${cb.banco})` : ""}
                           {cb.numeroConta ? ` - CC: ${cb.numeroConta}` : ""}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-3">
+                  <Label className="text-sm font-semibold text-[#1A3B70]">Centro de despesa</Label>
+                  <Select
+                    value={
+                      relatorioGeralTipoDespesaId == null
+                        ? "todos"
+                        : String(relatorioGeralTipoDespesaId)
+                    }
+                    onValueChange={(v) =>
+                      setRelatorioGeralTipoDespesaId(v === "todos" ? null : parseInt(v, 10))
+                    }
+                  >
+                    <SelectTrigger aria-label="Centro de despesa do relatório geral">
+                      <SelectValue placeholder="Todos os centros de despesa" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="todos">Todos os centros de despesa</SelectItem>
+                      {tiposDespesaOpcoes.map((tipo) => (
+                        <SelectItem key={tipo.id} value={String(tipo.id)}>
+                          {tipo.nome}
                         </SelectItem>
                       ))}
                     </SelectContent>
