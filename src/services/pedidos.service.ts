@@ -140,6 +140,35 @@ class PedidosService {
     }
   }
 
+  /** GET /pedidos/relatorio/extrato-cliente/pdf — conta corrente do cliente (task 029) */
+  async extratoClientePdf(
+    params: { cliente_id: number; data_inicial?: string; data_final?: string },
+    acao: 'baixar' | 'imprimir',
+  ): Promise<void> {
+    const q = new URLSearchParams({ cliente_id: String(params.cliente_id) });
+    if (params.data_inicial) q.set('data_inicial', params.data_inicial);
+    if (params.data_final) q.set('data_final', params.data_final);
+    const blob = await apiClient.getBlob(
+      `/pedidos/relatorio/extrato-cliente/pdf?${q.toString()}`,
+    );
+    const url = URL.createObjectURL(blob);
+    if (acao === 'imprimir') {
+      if (!window.open(url, '_blank')) {
+        throw new Error(
+          'Não foi possível abrir o PDF para impressão. Verifique o bloqueador de pop-ups.',
+        );
+      }
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `extrato-cliente-${params.cliente_id}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
   async listar(params?: FiltrosPedidos): Promise<PedidosResponse> {
     const queryParams = new URLSearchParams();
     if (params?.id) queryParams.append('id', params.id.toString());

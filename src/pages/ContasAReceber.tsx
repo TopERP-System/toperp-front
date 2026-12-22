@@ -1,4 +1,5 @@
 import { EditarContaFinanceiraDialog } from "@/components/financeiro/EditarContaFinanceiraDialog";
+import { ExtratoClienteDialog } from "@/components/reports/ExtratoClienteDialog";
 import { RelatorioProdutosClienteDialog } from "@/components/reports/RelatorioProdutosClienteDialog";
 import { RelatorioPeriodoFinanceiro } from "@/components/reports/RelatorioPeriodoFinanceiro";
 import AppLayout from "@/components/layout/AppLayout";
@@ -236,6 +237,7 @@ const ContasAReceber = () => {
   const [relatorioPdfLoading, setRelatorioPdfLoading] = useState(false);
   const [relatorioProdutosClienteOpen, setRelatorioProdutosClienteOpen] =
     useState(false);
+  const [extratoClienteOpen, setExtratoClienteOpen] = useState(false);
   const [sortColumn, setSortColumn] = useState<string | null>(null);
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
 
@@ -2895,6 +2897,9 @@ const ContasAReceber = () => {
                 >
                   Relatório de produtos por cliente
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setExtratoClienteOpen(true)}>
+                  Extrato do cliente
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -4208,6 +4213,13 @@ const ContasAReceber = () => {
             ["dashboard-receber"],
             ["pedidos", "contas-receber"],
           ]}
+        />
+
+        <ExtratoClienteDialog
+          open={extratoClienteOpen}
+          onOpenChange={setExtratoClienteOpen}
+          clientes={clientes}
+          defaultClienteId={clienteFilterId}
         />
 
         <RelatorioProdutosClienteDialog
