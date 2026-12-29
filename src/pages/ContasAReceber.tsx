@@ -1,4 +1,5 @@
 import { EditarContaFinanceiraDialog } from "@/components/financeiro/EditarContaFinanceiraDialog";
+import { ReceberDoClienteDialog } from "@/components/financeiro/ReceberDoClienteDialog";
 import { ExtratoClienteDialog } from "@/components/reports/ExtratoClienteDialog";
 import { RelatorioProdutosClienteDialog } from "@/components/reports/RelatorioProdutosClienteDialog";
 import { RelatorioPeriodoFinanceiro } from "@/components/reports/RelatorioPeriodoFinanceiro";
@@ -238,6 +239,7 @@ const ContasAReceber = () => {
   const [relatorioProdutosClienteOpen, setRelatorioProdutosClienteOpen] =
     useState(false);
   const [extratoClienteOpen, setExtratoClienteOpen] = useState(false);
+  const [receberClienteOpen, setReceberClienteOpen] = useState(false);
   const [sortColumn, setSortColumn] = useState<string | null>(null);
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
 
@@ -2849,6 +2851,13 @@ const ContasAReceber = () => {
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
             </div>
+            <Button
+              className="gap-2 shrink-0"
+              onClick={() => setReceberClienteOpen(true)}
+            >
+              <DollarSign className="w-4 h-4" />
+              Receber do cliente
+            </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
@@ -4213,6 +4222,14 @@ const ContasAReceber = () => {
             ["dashboard-receber"],
             ["pedidos", "contas-receber"],
           ]}
+        />
+
+        <ReceberDoClienteDialog
+          open={receberClienteOpen}
+          onOpenChange={setReceberClienteOpen}
+          clientes={clientes}
+          contasBancarias={contasBancariasFiltro.filter((c) => c.ativo !== false)}
+          defaultClienteId={clienteFilterId}
         />
 
         <ExtratoClienteDialog
