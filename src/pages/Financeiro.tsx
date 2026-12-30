@@ -1,3 +1,4 @@
+import { ExtratoClienteDialog } from "@/components/reports/ExtratoClienteDialog";
 import { RelatorioProdutosClienteDialog } from "@/components/reports/RelatorioProdutosClienteDialog";
 import { RelatorioPeriodoFinanceiro } from "@/components/reports/RelatorioPeriodoFinanceiro";
 import { EditarContaFinanceiraDialog } from "@/components/financeiro/EditarContaFinanceiraDialog";
@@ -154,6 +155,7 @@ const Financeiro = () => {
     useState<string>("Todos");
   const [relatorioProdutosClienteOpen, setRelatorioProdutosClienteOpen] =
     useState(false);
+  const [extratoClienteOpen, setExtratoClienteOpen] = useState(false);
   /** Filtro por card clicável: Receita do Mês / Despesas do Mês (como em Contas a Receber) */
   const [cardTipoFilter, setCardTipoFilter] = useState<"todos" | "RECEBER" | "PAGAR">("todos");
   /** Filtro de seção: despesas, contas a pagar e contas a receber. */
@@ -1101,6 +1103,9 @@ const Financeiro = () => {
                     onClick={() => setRelatorioProdutosClienteOpen(true)}
                   >
                     Relatório de produtos por cliente/fornecedor
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setExtratoClienteOpen(true)}>
+                    Extrato do cliente
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => setRelatorioFornecedorPdfOpen(true)}
@@ -2277,6 +2282,13 @@ const Financeiro = () => {
             </div>
           </DialogContent>
         </Dialog>
+
+        <ExtratoClienteDialog
+          open={extratoClienteOpen}
+          onOpenChange={setExtratoClienteOpen}
+          clientes={clientes}
+          defaultClienteId={clienteFilterId ?? null}
+        />
 
         <RelatorioProdutosClienteDialog
           open={relatorioProdutosClienteOpen}

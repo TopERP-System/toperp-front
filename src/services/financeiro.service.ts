@@ -105,6 +105,29 @@ export interface RegistrarPagamentoContaDto {
   desconto?: number;
 }
 
+/** Um recebimento do cliente, dividido entre as contas em aberto. */
+export type ReceberClienteDto = Omit<RegistrarPagamentoContaDto, 'forma_pagamento' | 'juros' | 'desconto'> & {
+  forma_pagamento: Exclude<RegistrarPagamentoContaDto['forma_pagamento'], 'CHEQUE'>;
+  /** Divisão vista na prévia: se não for mais a mesma, o backend responde 409 e não grava. */
+  divisao: { conta_id: number; valor: number }[];
+};
+
+export interface DivisaoRecebimento {
+  total_em_aberto: number;
+  valor: number;
+  fica_devendo: number;
+  excedente: number;
+  linhas: {
+    conta_id: number;
+    pedido_id: number | null;
+    numero: string;
+    data_vencimento: string | null;
+    em_aberto: number;
+    valor: number;
+    fica_devendo: number;
+  }[];
+}
+
 /** Resposta do endpoint GET /contas-financeiras/:id/detalhe (modal Visualizar) */
 export interface ContaFinanceiraDetalhe {
   id: number;
@@ -486,6 +509,20 @@ class FinanceiroService {
     data: RegistrarPagamentoContaDto,
   ): Promise<ContaFinanceira> {
     return apiClient.post<ContaFinanceira>(`/contas-financeiras/${contaId}/pagamentos`, data);
+  }
+
+  /** Como um valor será abatido das contas do cliente, do vencimento mais antigo ao mais novo. */
+  async previaReceberCliente(clienteId: number, valor: number): Promise<DivisaoRecebimento> {
+    return apiClient.get<DivisaoRecebimento>(
+      `/contas-financeiras/receber/cliente/${clienteId}/previa?valor=${valor}`,
+    );
+  }
+
+  async receberDoCliente(clienteId: number, data: ReceberClienteDto): Promise<DivisaoRecebimento> {
+    return apiClient.post<DivisaoRecebimento>(
+      `/contas-financeiras/receber/cliente/${clienteId}/pagamentos`,
+      data,
+    );
   }
 
   /** Estorna um único pagamento; ele permanece no histórico marcado como estornado. */
